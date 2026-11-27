@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>畫畫動起來</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+:root{--bg:#f3efe6;--fg:#1f2a30;--card:#fffdf8;--ac:#0f766e;--ac2:#f2545b;--bd:#d8d1c0;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1a1f22;--fg:#f1ede2;--card:#252c30;--bd:#3b454a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1a1f22;--fg:#f1ede2;--card:#252c30;--bd:#3b454a;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;display:flex;flex-direction:column}
+button,select,input{font:inherit;color:var(--fg)}
+header{display:flex;gap:8px;align-items:center;padding:10px 14px;flex-wrap:wrap}
+header b{font-size:20px;margin-right:auto}
+.tab{border:2px solid var(--bd);background:var(--card);border-radius:999px;padding:8px 16px;cursor:pointer}
+.tab[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:#fff}
+main{flex:1;min-height:0;position:relative}
+.view{display:none;position:absolute;inset:0;overflow:auto;padding:0 14px 14px}
+.view.on{display:block}
+#v-stage{padding:0}
+#stage{position:absolute;inset:0;overflow:hidden}
+#stage img.sp{position:absolute;left:0;top:0;will-change:transform;pointer-events:none;filter:drop-shadow(0 6px 8px rgba(0,0,0,.3))}
+#stTitle{position:absolute;left:20px;top:14px;font-size:clamp(24px,4vw,44px);font-weight:800;z-index:2}
+#stCount{position:absolute;left:20px;bottom:12px;opacity:.85;z-index:2}
+#fs{position:absolute;right:14px;top:14px;z-index:3}
+#stQR{position:absolute;right:14px;bottom:14px;background:#fff;padding:10px;border-radius:14px;z-index:3;display:none;color:#1f2a30;text-align:center;font-size:14px}
+#decor{position:absolute;inset:0;overflow:hidden;pointer-events:none;opacity:.6}
+#decor span{position:absolute;top:-12%;animation:dr linear infinite}
+@keyframes dr{from{transform:translateY(0) rotate(0)}to{transform:translateY(130vh) rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){#decor span{animation:none;top:30%}}
+.draw-wrap{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:14px;max-width:1000px;margin:0 auto}
+@media (max-width:760px){.draw-wrap{grid-template-columns:1fr}}
+h2{margin:4px 0 2px;font-size:24px}
+.hint{margin:0 0 10px;opacity:.8}
+.board{position:relative;width:min(100%,62vh,520px);aspect-ratio:1;margin:0 auto;border-radius:20px;border:3px dashed var(--ac);background:var(--card);overflow:hidden}
+.board.free{background:repeating-conic-gradient(#e4dfd2 0 25%,#fffdf8 0 50%) 0 0/24px 24px}
+.board.tpl{border-color:transparent;background:none}
+.board canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;-webkit-mask-size:100% 100%;mask-size:100% 100%}
+.panel{background:var(--card);border:2px solid var(--bd);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:12px;align-content:start}
+.sw{display:flex;flex-wrap:wrap;gap:8px}
+.sw button{width:36px;height:36px;border-radius:50%;border:3px solid transparent;cursor:pointer}
+.sw button[aria-pressed=true]{border-color:var(--fg);transform:scale(1.12)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{border:2px solid var(--bd);background:var(--card);border-radius:12px;padding:8px 12px;cursor:pointer}
+.btn[aria-pressed=true]{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 18%,transparent)}
+.go{background:var(--ac2);border-color:var(--ac2);color:#fff;font-weight:700;font-size:18px;padding:12px}
+.go:disabled{opacity:.5}
+label{display:flex;flex-direction:column;gap:4px;font-size:14px}
+label.inl{flex-direction:row;align-items:center;gap:8px}
+select,input[type=text]{padding:8px;border-radius:10px;border:2px solid var(--bd);background:var(--card)}
+.set{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.box{background:var(--card);border:2px solid var(--bd);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.box h3{margin:0;font-size:17px}
+.pre{display:flex;gap:8px;flex-wrap:wrap}
+.note{font-size:13px;opacity:.75;margin:0}
+#qr{background:#fff;padding:12px;border-radius:12px;width:fit-content}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ac);color:#fff;padding:10px 18px;border-radius:999px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9;max-width:90vw;text-align:center}
+#toast.on{opacity:1}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--ac2);outline-offset:2px}
+</style>
+</head>
+<body>
+<header id="hd">
+  <b>🎨 畫畫動起來</b>
+  <span id="tabs" style="display:none;gap:8px">
+    <button class="tab" data-v="set" aria-pressed="true">老師設定</button>
+    <button class="tab" data-v="stage" aria-pressed="false">展示舞台</button>
+    <button class="tab" data-v="draw" aria-pressed="false">試畫</button>
+  </span>
+</header>
+<main>
+<section class="view" id="v-draw">
+  <div class="draw-wrap">
+    <div>
+      <h2 id="dTitle"></h2><p class="hint" id="dHint"></p>
+      <div class="board" id="board"><canvas id="guide" width="400" height="400"></canvas><canvas id="draw" width="400" height="400"></canvas></div>
+    </div>
+    <div class="panel">
+      <div class="sw" id="sw"></div>
+      <div class="row"><input type="color" id="cc" value="#e63946" aria-label="自選顏色"><label class="inl">筆粗 <input type="range" id="bs" min="3" max="40" value="14"></label></div>
+      <div class="row"><button class="btn" id="eraser" aria-pressed="false">🧽 橡皮擦</button><button class="btn" id="undo">↩ 上一步</button><button class="btn" id="clear">🗑 重畫</button></div>
+      <label>或上傳圖片／紙本畫作照片<input type="file" id="file" accept="image/*"></label>
+      <label class="inl" id="rmWrap"><input type="checkbox" id="rm" checked>去掉白色背景</label>
+      <button class="btn go" id="send">送上舞台 ✨</button>
+    </div>
+  </div>
+</section>
+<section class="view" id="v-stage">
+  <div id="stage"><div id="decor"></div><div id="stTitle"></div><button class="tab" id="fs">全螢幕</button><div id="stCount"></div><div id="stQR"><div id="stQRimg"></div>掃描一起畫</div></div>
+</section>
+<section class="view" id="v-set">
+  <div class="set">
+    <div class="box"><h3>1. 設定主題（自己決定）</h3>
+      <div class="pre" id="pre"></div>
+      <label>輸入主題，自動配色（例如：海洋、秋天、太空、恐龍、友情）<input type="text" id="sTheme" placeholder="輸入任何主題，按 Enter"></label>
+      <div class="row"><button class="btn" id="autoTheme">🎨 幫我配色</button></div>
+      <label>裝飾符號（選填，輸入表情符號會在舞台飄動，例如 🐟🫧）<input type="text" id="sDeco"></label>
+      <label>主題標題<input type="text" id="sTitle" placeholder="例如：我心中的台灣動物"></label>
+      <label>給學生的提示<input type="text" id="sHint" placeholder="例如：畫一隻你最喜歡的動物"></label>
+      <label>畫布形狀<select id="sShape"></select></label>
+      <label id="tplWrap">上傳剪影（透明背景 PNG，或白底黑色剪影圖）<input type="file" id="tplFile" accept="image/*"></label>
+      <label>背景<select id="sBg"></select></label>
+      <div class="row" id="cbg"><label class="inl">上色 <input type="color" id="sBgC" value="#0b3b3c"></label><label class="inl">下色 <input type="color" id="sBgC2" value="#1a6b5a"></label></div>
+      <label>動態方式<select id="sMo"></select></label>
+      <label>動態速度<input type="range" id="sSp" min="3" max="25" value="10"></label>
+      <label>作品大小<input type="range" id="sSz" min="8" max="35" value="18"></label>
+      <label>背景圖片（選填，會蓋過背景顏色）<input type="file" id="bgFile" accept="image/*"></label>
+      <div class="row"><button class="btn" id="bgClr">移除背景圖</button><button class="btn" id="saveTheme">💾 存成我的主題</button></div>
+      <div class="pre" id="mine"></div>
+    </div>
+    <div class="box"><h3>2. 讓學生掃 QR 畫畫</h3>
+      <label>學生連結（先把這個頁面分享出去，再貼上它的連結）<input type="text" id="link"></label>
+      <div id="qr"></div>
+      <div class="row"><button class="btn" id="copyLink">複製連結</button><button class="btn" id="qrStage">在舞台顯示 QR</button></div>
+      <p class="note">學生掃描後直接進入畫畫畫面，不用登入；送出的作品約 3 秒內會出現在舞台。</p>
+    </div>
+    <div class="box"><h3>3. 舞台</h3><div class="row"><button class="btn" id="goStage">前往舞台</button><button class="btn" id="wipe">清空所有作品</button></div></div>
+  </div>
+</section>
+</main>
+<div id="toast"></div>
+<script>
+const $=id=>document.getElementById(id);
+const star=(()=>{let p=[];for(let i=0;i<10;i++){const r=i%2?72:175,a=-Math.PI/2+i*Math.PI/5;p.push((200+r*Math.cos(a)).toFixed(1)+' '+(205+r*Math.sin(a)).toFixed(1))}return'M'+p.join('L')+'Z'})();
+const SHAPES={
+ stocking:['聖誕襪','M140 30H250V170L330 240Q370 280 330 330Q290 370 240 330L140 240Z'],
+ fish:['小魚','M40 200Q130 80 250 120Q310 140 330 190L380 140V260L330 210Q310 260 250 280Q130 320 40 200Z'],
+ star:['星星',star],
+ heart:['愛心','M200 340C40 230 60 90 140 90C180 90 200 120 200 140C200 120 220 90 260 90C340 90 360 230 200 340Z'],
+ leaf:['葉子','M200 40C340 120 340 280 200 360C60 280 60 120 200 40Z'],
+ circle:['圓形','M200 40a160 160 0 1 0 0.1 0Z'],
+ free:['自由畫布（不限形狀）',''],
+ custom:['自訂剪影（上傳）','']
+};
+const BGS={night:['聖誕夜','linear-gradient(#0b3b3c,#1a6b5a)'],sea:['海底','linear-gradient(#0a6ea8,#04264a)'],space:['太空','radial-gradient(circle at 30% 20%,#2b2f77,#07071c)'],forest:['森林','linear-gradient(#cfeedd,#5fae7b)'],sunset:['日落','linear-gradient(#ff9a5a,#c2417a 55%,#3b2a6b)'],candy:['糖果','linear-gradient(135deg,#ffd1e8,#c9b6ff 50%,#a8e6ff)'],aurora:['極光','linear-gradient(160deg,#04122f,#0b6e6a 50%,#6fe3a5)'],sakura:['櫻花','linear-gradient(#ffe3ee,#f7a8c4)'],desert:['沙漠','linear-gradient(#ffe8a8,#e9a24b 60%,#a35a2a)'],lava:['火山','linear-gradient(#2b0a0a,#b3261e 60%,#ff8a3d)'],rainbow:['彩虹','linear-gradient(120deg,#ff6b6b,#ffd93d,#6bcb77,#4d96ff,#b36bff)'],white:['白板','#fffdf8'],custom:['自選兩個顏色','']};
+const LIGHT={forest:1,white:1,sakura:1,candy:1,desert:1};
+const MOTIONS={float:'往上飄',swim:'左右游',fall:'飄落',bounce:'彈跳',sway:'原地搖擺'};
+const PRESETS=[
+ ['🎄 聖誕襪',{title:'我的聖誕襪',hint:'幫聖誕襪畫上花紋和顏色！',shape:'stocking',bg:'night',motion:'sway'}],
+ ['🐠 海底世界',{title:'海底生物園',hint:'畫一隻你想像中的海洋生物',shape:'fish',bg:'sea',motion:'swim'}],
+ ['🌟 夜空星星',{title:'我的星星',hint:'設計一顆獨一無二的星星',shape:'star',bg:'space',motion:'float'}],
+ ['🍃 秋天落葉',{title:'秋天的葉子',hint:'畫出你心中的秋天',shape:'leaf',bg:'forest',motion:'fall'}],
+ ['💖 愛心彈跳',{title:'送給班上的心意',hint:'畫一顆想送給同學的愛心',shape:'heart',bg:'white',motion:'bounce'}]
+];
+const cfg={title:'我的聖誕襪',hint:'幫聖誕襪畫上花紋和顏色！',shape:'stocking',bg:'night',motion:'sway',bgc:'#0b3b3c',bgc2:'#1a6b5a',tpl:'',sp:10,sz:18,deco:'',saved:[]};
+const COLORS=['#e63946','#f4a261','#ffd23f','#7bc96f','#2a9d8f','#4cc9f0','#4361ee','#9b5de5','#f15bb5','#8d5a3b','#ffffff','#222222'];
+const fill=(sel,obj)=>{for(const k in obj){const o=document.createElement('option');o.value=k;o.textContent=Array.isArray(obj[k])?obj[k][0]:obj[k];sel.appendChild(o)}};
+fill($('sShape'),SHAPES);fill($('sBg'),BGS);fill($('sMo'),MOTIONS);
+/* ====== 設定：把下面這行換成你的 Firebase Realtime Database 網址 ====== */
+const DB_URL='https://draw-and-move-fc5d4-default-rtdb.asia-southeast1.firebasedatabase.app/';
+/* ================================================================== */
+const DB_OK=!/YOUR-PROJECT/.test(DB_URL);
+const rtdb={
+ async req(p,method,body,q){const r=await fetch(DB_URL.replace(/\/$/,'')+'/'+p+'.json'+(q||''),{method,body:body===undefined?undefined:JSON.stringify(body)});if(!r.ok)throw new Error(r.status);return r.json()},
+ get(p,shallow){return this.req(p,'GET',undefined,shallow?'?shallow=true':'')},
+ put(p,d){return this.req(p,'PUT',d)},post(p,d){return this.req(p,'POST',d)},del(p){return this.req(p,'DELETE')}
+};
+let owner=true,student=false,toastT,bgImg='',wipeArm=false,tplSaved=0,tplLoaded=0;
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),2400)}
+function show(v){if(typeof drawQR==='function'&&(v==='set'||v==='stage'))setTimeout(drawQR,50);document.querySelectorAll('.tab[data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v))}
+document.querySelectorAll('.tab[data-v]').forEach(b=>b.onclick=()=>show(b.dataset.v));
+
+// ---------- drawing ----------
+const dc=$('draw'),dx=dc.getContext('2d'),gc=$('guide'),gx=gc.getContext('2d');
+let path=null,mask=null,maskSrc='',color='#e63946',erase=false,down=false,last=null,hist=[],shapeKey='';
+const sw=$('sw');
+COLORS.forEach((c,i)=>{const b=document.createElement('button');b.style.background=c;b.setAttribute('aria-label','顏色 '+c);b.setAttribute('aria-pressed',i===0);b.onclick=()=>pick(c,b);sw.appendChild(b)});
+function pick(c,b){color=c;setErase(false);sw.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));if(!b)$('cc').value=c}
+$('cc').oninput=e=>pick(e.target.value,null);
+function setErase(v){erase=v;$('eraser').setAttribute('aria-pressed',v)}
+$('eraser').onclick=()=>setErase(!erase);
+function pos(e){const r=dc.getBoundingClientRect();return[(e.clientX-r.left)*400/r.width,(e.clientY-r.top)*400/r.height]}
+function seg(a,b){dx.save();if(path)dx.clip(path);dx.globalCompositeOperation=erase?'destination-out':'source-over';dx.strokeStyle=color;dx.lineWidth=+$('bs').value;dx.lineCap=dx.lineJoin='round';dx.beginPath();dx.moveTo(a[0],a[1]);dx.lineTo(b[0]+.01,b[1]);dx.stroke();dx.restore()}
+function snap(){hist.push(dx.getImageData(0,0,400,400));if(hist.length>15)hist.shift()}
+dc.addEventListener('pointerdown',e=>{e.preventDefault();dc.setPointerCapture(e.pointerId);snap();down=true;last=pos(e);seg(last,last)});
+dc.addEventListener('pointermove',e=>{if(!down)return;const p=pos(e);seg(last,p);last=p});
+['pointerup','pointercancel'].forEach(t=>dc.addEventListener(t,()=>down=false));
+$('undo').onclick=()=>{const h=hist.pop();if(h)dx.putImageData(h,0,0)};
+$('clear').onclick=()=>{snap();dx.clearRect(0,0,400,400)};
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const img=new Image();img.onload=()=>{snap();const s=Math.min(400/img.width,400/img.height);const w=img.width*s,h=img.height*s;dx.drawImage(img,(400-w)/2,(400-h)/2,w,h);URL.revokeObjectURL(img.src)};img.src=URL.createObjectURL(f);e.target.value=''};
+function drawGuide(){
+ gx.clearRect(0,0,400,400);
+ if(path){gx.fillStyle='#fff';gx.fill(path);gx.setLineDash([10,8]);gx.lineWidth=3;gx.strokeStyle='#0f766e';gx.stroke(path);gx.setLineDash([])}
+ else if(mask){gx.fillStyle='#fff';gx.fillRect(0,0,400,400)}
+}
+function setMask(src){
+ const css=src?'url('+src+')':'none';
+ for(const c of[gc,dc]){c.style.webkitMaskImage=c.style.maskImage=css}
+ if(!src){mask=null;maskSrc='';drawGuide();return}
+ if(src===maskSrc&&mask)return;
+ const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=400;c.getContext('2d').drawImage(im,0,0,400,400);mask=c;maskSrc=src;drawGuide()};im.src=src;
+}
+function bgOf(){return cfg.bg==='custom'?'linear-gradient('+cfg.bgc+','+cfg.bgc2+')':BGS[cfg.bg][1]}
+function lum(h){const n=parseInt(h.slice(1),16);return(.3*(n>>16&255)+.59*(n>>8&255)+.11*(n&255))/255}
+function apply(){
+ const useTpl=cfg.shape==='custom'&&cfg.tpl;
+ path=(cfg.shape==='free'||cfg.shape==='custom')?null:new Path2D(SHAPES[cfg.shape][1]);
+ const k=cfg.shape+(useTpl?cfg.tpl.length:'');
+ if(k!==shapeKey){shapeKey=k;hist=[];dx.clearRect(0,0,400,400)}
+ setMask(useTpl?cfg.tpl:'');
+ $('board').classList.toggle('free',!path&&!useTpl);$('board').classList.toggle('tpl',!!useTpl);
+ $('rmWrap').style.display=(!path&&!useTpl)?'flex':'none';
+ $('dTitle').textContent=cfg.title;$('dHint').textContent=cfg.hint;$('stTitle').textContent=cfg.title;
+ document.title=cfg.title||'畫畫動起來';decorUpd();
+ $('stage').style.background=bgImg?'center/cover url('+bgImg+')':bgOf();
+ const light=bgImg?false:cfg.bg==='custom'?lum(cfg.bgc)>.6:!!LIGHT[cfg.bg];
+ $('stage').style.color=light?'#1f2a30':'#fff';
+ $('stTitle').style.textShadow=light?'none':'0 2px 8px rgba(0,0,0,.45)';
+ $('tplWrap').style.display=cfg.shape==='custom'?'flex':'none';
+ $('cbg').style.display=cfg.bg==='custom'?'flex':'none';
+ resize();
+ drawGuide();
+}
+function sync(){$('sTitle').value=cfg.title;$('sHint').value=cfg.hint;$('sShape').value=cfg.shape;$('sBg').value=cfg.bg;$('sMo').value=cfg.motion;$('sBgC').value=cfg.bgc;$('sBgC2').value=cfg.bgc2;$('sSp').value=cfg.sp;$('sSz').value=cfg.sz;$('sDeco').value=cfg.deco||'';renderMine()}
+
+// ---------- teacher settings ----------
+let st;
+function save(){if(!DB_OK||!owner)return;clearTimeout(st);st=setTimeout(async()=>{try{const {tpl,...rest}=cfg;if(tpl&&cfg.tplv&&cfg.tplv!==tplSaved){await rtdb.put('tpl',{img:tpl});tplSaved=cfg.tplv}await rtdb.put('config',rest)}catch(e){toast('設定儲存失敗，請檢查網路與資料庫網址')}},500)}
+const bind=(id,key,ev)=>$(id).addEventListener(ev||'input',e=>{cfg[key]=e.target.value;apply();save()});
+bind('sTitle','title');bind('sHint','hint');bind('sShape','shape','change');bind('sBg','bg','change');bind('sMo','motion','change');bind('sBgC','bgc');bind('sBgC2','bgc2');
+$('sSp').oninput=e=>{cfg.sp=+e.target.value;save()};
+$('sSz').oninput=e=>{cfg.sz=+e.target.value;resize();save()};
+$('sDeco').oninput=e=>{cfg.deco=e.target.value;apply();save()};
+PRESETS.forEach(([n,p])=>{const b=document.createElement('button');b.className='btn';b.textContent=n;b.onclick=()=>{Object.assign(cfg,p);sync();apply();save();toast('已套用，可以再自己修改')};$('pre').appendChild(b)});
+$('tplFile').onchange=e=>{
+ const f=e.target.files[0];if(!f)return;const im=new Image();
+ im.onload=()=>{
+  const s=Math.min(380/im.width,380/im.height),w=Math.round(im.width*s),h=Math.round(im.height*s);
+  const t=document.createElement('canvas');t.width=w;t.height=h;const tx=t.getContext('2d');tx.drawImage(im,0,0,w,h);
+  const d=tx.getImageData(0,0,w,h),a=d.data;let alpha=false;for(let i=3;i<a.length;i+=4)if(a[i]<250){alpha=true;break}
+  if(!alpha)for(let i=0;i<a.length;i+=4)a[i+3]=(a[i]+a[i+1]+a[i+2])/3>225?0:255;
+  tx.putImageData(d,0,0);
+  const c=document.createElement('canvas');c.width=c.height=400;c.getContext('2d').drawImage(t,(400-w)/2,(400-h)/2);
+  const url=c.toDataURL('image/png');
+  if(url.length>200000){toast('剪影太複雜，請換簡單一點的圖');return}
+  cfg.tpl=url;cfg.tplv=Date.now();cfg.shape='custom';sync();apply();save();toast('已設定剪影');URL.revokeObjectURL(im.src);
+ };
+ im.src=URL.createObjectURL(f);e.target.value='';
+};
+$('goStage').onclick=()=>show('stage');
+const DECO={night:'❄️✨',sea:'🫧🐟🐠',space:'✨⭐🪐',forest:'🍃🍂',white:'🎈⭐',sunset:'☁️✨',candy:'🍬🍭',aurora:'✨❄️',sakura:'🌸',desert:'☀️🌵',lava:'🔥✨',rainbow:'🌈⭐'};
+const gr=s=>window.Intl&&Intl.Segmenter?[...new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(s)].map(x=>x.segment):Array.from(s);
+let decoKey='';
+function decorUpd(){const k=cfg.bg+'|'+(cfg.deco||'');if(k===decoKey)return;decoKey=k;const el=$('decor');el.innerHTML='';const list=gr((cfg.deco||DECO[cfg.bg]||'').replace(/\s/g,''));if(!list.length)return;for(let i=0;i<18;i++){const s=document.createElement('span');s.textContent=list[i%list.length];s.style.cssText='left:'+Math.random()*100+'%;font-size:'+(16+Math.random()*26)+'px;animation-duration:'+(9+Math.random()*12)+'s;animation-delay:-'+Math.random()*20+'s';el.appendChild(s)}}
+const KW=[['sea','swim','海,魚,水,浪,洋,潛'],['desert','sway','沙漠,夏,太陽'],['space','float','太空,宇宙,星,月,火箭'],['lava','bounce','火山,恐龍,火'],['forest','fall','秋,楓,落葉'],['forest','sway','森林,樹,植物,動物'],['night','sway','聖誕,雪,冬'],['sakura','float','花,春,櫻'],['sakura','bounce','愛,心,友情,感謝'],['candy','bounce','糖,甜,點心'],['rainbow','float','彩虹'],['sunset','float','日落,夕陽,黃昏'],['aurora','float','極光,北極']];
+function hsl(h,s,l){s/=100;l/=100;const a=s*Math.min(l,1-l),f=n=>{const k=(n+h/30)%12;return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,'0')};return'#'+f(0)+f(8)+f(4)}
+function autoTheme(){const t=$('sTheme').value.trim();if(!t){toast('先輸入主題，例如：海洋');return}const hit=KW.find(k=>k[2].split(',').some(w=>t.includes(w)));cfg.title=t;cfg.hint='畫出你心中的「'+t+'」';cfg.deco='';if(hit){cfg.bg=hit[0];cfg.motion=hit[1]}else{let h=0;for(const c of t)h=(h*31+c.codePointAt(0))%360;cfg.bg='custom';cfg.bgc=hsl(h,65,32);cfg.bgc2=hsl((h+45)%360,70,52)}sync();apply();save();toast(hit?'已依主題配色':'已幫「'+t+'」配上專屬顏色')}
+$('autoTheme').onclick=autoTheme;
+$('sTheme').addEventListener('keydown',e=>{if(e.key==='Enter')autoTheme()});
+$('copyLink').onclick=async()=>{try{await navigator.clipboard.writeText($('link').value);toast('已複製連結')}catch(e){$('link').select();toast('請長按連結欄位複製')}};
+function resize(){const [W,H]=dims();sprites.forEach(s=>{s.sz=Math.max(60,Math.min(W,H)*cfg.sz/100)*s.k;s.el.style.width=s.el.style.height=s.sz+'px'})}
+function saveBg(){if(DB_OK&&owner)rtdb.put('bg',{img:bgImg}).catch(()=>toast('背景圖儲存失敗'))}
+$('bgFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{const s=Math.min(1,1280/im.width),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);let q=.8,u=c.toDataURL('image/jpeg',q);while(u.length>200000&&q>.3){q-=.1;u=c.toDataURL('image/jpeg',q)}if(u.length>200000){toast('圖片太大，請換小一點的');return}bgImg=u;apply();saveBg();toast('已設定背景圖');URL.revokeObjectURL(im.src)};im.src=URL.createObjectURL(f);e.target.value=''};
+$('bgClr').onclick=()=>{bgImg='';apply();saveBg()};
+const SAVEKEYS=['title','hint','shape','bg','motion','bgc','bgc2','sp','sz','deco'];
+function renderMine(){const box=$('mine');box.innerHTML='';(cfg.saved||[]).forEach((p,i)=>{const w=document.createElement('span');w.className='row';const b=document.createElement('button');b.className='btn';b.textContent='⭐ '+p.name;b.onclick=()=>{Object.assign(cfg,p.v);sync();apply();save()};const x=document.createElement('button');x.className='btn';x.textContent='×';x.setAttribute('aria-label','刪除 '+p.name);x.onclick=()=>{cfg.saved.splice(i,1);renderMine();save()};w.append(b,x);box.appendChild(w)})}
+$('saveTheme').onclick=()=>{const v={};SAVEKEYS.forEach(k=>v[k]=cfg[k]);cfg.saved=(cfg.saved||[]).concat({name:(cfg.title||'我的主題').slice(0,10),v}).slice(-8);renderMine();save();toast('已存成我的主題')};
+$('fs').onclick=()=>{try{$('stage').requestFullscreen()}catch(e){}};
+$('link').value=location.href.split('#')[0].split('?')[0]+'#draw';
+function qr(el,size){el.innerHTML='';const u=$('link').value.trim();if(!u)return;if(window.QRCode){new QRCode(el,{text:u,width:size,height:size,correctLevel:QRCode.CorrectLevel.M})}else el.textContent=u}
+function drawQR(n){n=typeof n==='number'?n:0;if(!window.QRCode&&n<20){setTimeout(()=>drawQR(n+1),500);return}if(!window.QRCode){$('qr').textContent='QR 套件載入失敗，請複製下方連結直接分享給學生';return}qr($('qr'),220);qr($('stQRimg'),150)}
+$('link').addEventListener('change',drawQR);
+$('qrStage').onclick=()=>{const q=$('stQR'),on=q.style.display!=='block';q.style.display=on?'block':'none';$('qrStage').textContent=on?'隱藏舞台上的 QR':'在舞台顯示 QR'};
+
+// ---------- stage ----------
+const sprites=[],byId={};
+function dims(){const s=$('stage');return[s.clientWidth||innerWidth,s.clientHeight||innerHeight]}
+function count(){$('stCount').textContent=sprites.length?'作品 '+sprites.length+' 件':'還沒有作品，掃 QR 開始畫！'}
+function addSprite(id,src){
+ if(id&&byId[id])return;
+ const [W,H]=dims(),k=.85+Math.random()*.3,sz=Math.max(60,Math.min(W,H)*cfg.sz/100)*k;
+ const im=new Image();im.className='sp';im.src=src;im.style.width=im.style.height=sz+'px';$('stage').appendChild(im);
+ const s={id,el:im,sz,k,x:sz+Math.random()*Math.max(1,W-2*sz),y:sz+Math.random()*Math.max(1,H-2*sz),vx:(Math.random()<.5?-1:1)*(1+Math.random()*1.5),vy:0,v:.6+Math.random()*1.2,ph:Math.random()*6.28,dir:Math.random()<.5?-1:1,rot:0,pop:0};
+ sprites.push(s);if(id)byId[id]=s;count();
+}
+function rmSprite(id){const s=byId[id];if(!s)return;s.el.remove();sprites.splice(sprites.indexOf(s),1);delete byId[id];count()}
+function clearLocal(){sprites.splice(0).forEach(s=>s.el.remove());for(const k in byId)delete byId[k];count()}
+$('wipe').onclick=async()=>{
+ if(!wipeArm){wipeArm=true;$('wipe').textContent='再按一次確定清空';setTimeout(()=>{wipeArm=false;$('wipe').textContent='清空所有作品'},3000);return}wipeArm=false;$('wipe').textContent='清空所有作品';
+ if(DB_OK){try{await rtdb.del('works');clearLocal()}catch(e){toast('清空失敗，請再試一次')}}
+ else clearLocal();
+};
+let t=0;
+function tick(){
+ t+=.02;
+ if($('v-stage').classList.contains('on')){
+  const [W,H]=dims();
+  for(const s of sprites){
+   let r=0,sc=1,fl=1;const m=cfg.motion,h=s.sz/2,q=cfg.sp/10;
+   if(m==='float'){s.y-=s.v*q;s.x+=Math.sin(t+s.ph)*.7*q;r=Math.sin(t*1.5+s.ph)*8;if(s.y<-s.sz)s.y=H+s.sz}
+   else if(m==='swim'){s.x+=s.v*1.6*s.dir*q;s.y+=Math.sin(t*2+s.ph)*.6;r=Math.sin(t*4+s.ph)*5;if(s.x>W+h)s.dir=-1;if(s.x<-h)s.dir=1;fl=-s.dir}
+   else if(m==='fall'){s.y+=s.v*q;s.x+=Math.sin(t+s.ph)*1.2*q;s.rot+=Math.sin(t+s.ph)*.8*q;r=s.rot;if(s.y>H+s.sz){s.y=-s.sz;s.x=Math.random()*W}}
+   else if(m==='bounce'){s.vy+=.35;s.y+=s.vy;s.x+=s.vx*q;if(s.y>H-h){s.y=H-h;s.vy=-Math.abs(s.vy)*.9-(Math.abs(s.vy)<2?12:0)}if(s.x>W-h||s.x<h)s.vx*=-1;r=s.vx*3}
+   else{r=Math.sin(t*2+s.ph)*12;sc=1+Math.sin(t*3+s.ph)*.05}
+   if(s.pop<1)s.pop=Math.min(1,s.pop+.04);
+   const e=1-Math.pow(1-s.pop,3);
+   s.el.style.transform='translate('+(s.x-h)+'px,'+(s.y-h)+'px) rotate('+r+'deg) scale('+(sc*e*fl)+','+(sc*e)+')';
+  }
+ }
+ requestAnimationFrame(tick);
+}
+
+// ---------- submit ----------
+function exportWork(px){
+ const o=document.createElement('canvas');o.width=o.height=400;const c=o.getContext('2d');
+ if(path){c.save();c.clip(path);c.fillStyle='#fff';c.fillRect(0,0,400,400);c.drawImage(dc,0,0);c.restore()}
+ else if(mask){c.drawImage(dc,0,0);c.globalCompositeOperation='destination-over';c.fillStyle='#fff';c.fillRect(0,0,400,400);c.globalCompositeOperation='destination-in';c.drawImage(mask,0,0);c.globalCompositeOperation='source-over'}
+ else{c.drawImage(dc,0,0);if($('rm').checked){const d=c.getImageData(0,0,400,400),a=d.data;for(let i=0;i<a.length;i+=4){if(a[i]>225&&a[i+1]>225&&a[i+2]>225)a[i+3]=0}c.putImageData(d,0,0)}}
+ const o2=document.createElement('canvas');o2.width=o2.height=px;o2.getContext('2d').drawImage(o,0,0,px,px);return o2.toDataURL('image/png');
+}
+$('send').onclick=async()=>{
+ if(!dx.getImageData(0,0,400,400).data.some((v,i)=>i%4===3&&v>0)){toast('先畫點什麼，再送上舞台');return}
+ let data=exportWork(200);if(data.length>150000)data=exportWork(140);
+ const btn=$('send');btn.disabled=true;
+ try{
+  if(DB_OK)await rtdb.post('works',{img:data,ts:Date.now()});else addSprite(null,data);
+  snap();dx.clearRect(0,0,400,400);toast('已送上舞台 ✨ 可以再畫一張！');
+ }catch(e){toast('送出失敗：請確認老師已開放「可使用」權限，或稍後再試')}
+ setTimeout(()=>btn.disabled=false,1200);
+};
+
+// ---------- boot ----------
+function route(){
+ student=location.hash==='#draw';owner=!student;
+ $('tabs').style.display=student?'none':'flex';
+ if(student)show('draw');else if(!document.querySelector('.view.on'))show('set');
+}
+addEventListener('hashchange',()=>{const was=student;route();if(was&&!student)show('set')});
+async function pullTpl(){if(cfg.shape==='custom'&&cfg.tplv&&cfg.tplv!==tplLoaded){const t=await rtdb.get('tpl');if(t&&t.img){cfg.tpl=t.img;tplLoaded=cfg.tplv;tplSaved=cfg.tplv}}}
+async function pullConfig(){const c=await rtdb.get('config');if(c){Object.assign(cfg,c);await pullTpl();sync();apply()}}
+async function pollWorks(){
+ try{
+  const o=await rtdb.get('works',true),ks=o?Object.keys(o).sort().slice(-60):[];
+  Object.keys(byId).forEach(id=>{if(!ks.includes(id))rmSprite(id)});
+  await Promise.all(ks.filter(k=>!byId[k]).map(async k=>{const w=await rtdb.get('works/'+k);if(w&&w.img)addSprite(k,w.img)}));
+ }catch(e){}
+ setTimeout(pollWorks,3000);
+}
+async function boot(){
+ route();sync();apply();drawQR();count();
+ if(!DB_OK){toast('尚未設定資料庫網址，目前是單機模式（學生無法用 QR 送作品）');return}
+ try{
+  if(student){await pullConfig();setInterval(()=>pullConfig().catch(()=>{}),5000)}
+  else{
+   await pullConfig();
+   const b=await rtdb.get('bg');if(b&&b.img){bgImg=b.img;apply()}
+   pollWorks();
+  }
+ }catch(e){toast('連不上資料庫，請檢查網址與網路')}
+}
+tick();boot();
+</script>
+</body>
+</html>
